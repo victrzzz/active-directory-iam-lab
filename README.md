@@ -4,6 +4,12 @@ I built a self-hosted identity and access management lab: a Windows Server domai
 
 Everything runs on one mini PC under Proxmox. This README documents what I built, what I tested, what broke, and how I fixed it.
 
+## TL;DR / what I found
+
+- Built an AD + Okta MFA lab on Proxmox for a fictional company, Harborview Logistics: 40 users, 20 role-based groups, department file shares, and group-based app assignment.
+- Access tests confirmed that rights follow group membership on both the file shares and Okta. Removing a user from a group did not cut off an already open session, so offboarding has to end sessions, not just change group membership.
+- A review of all 40 accounts found a terminated employee still enabled, two contractors who logged in after their end dates (one still holding admin rights), leftover Domain Admins access on a help desk account, and permission creep from role changes and temporary access.
+
 > **Status:** Completed (scoped). The directory, shares, GPO, Okta MFA, access tests, and the 40-account access review are done. Remediating findings in Active Directory and Okta AD Agent sync are optional follow-ons, not required for this project to stand as finished. See [Where it stands](#where-it-stands).
 
 ---
@@ -17,6 +23,27 @@ Everything runs on one mini PC under Proxmox. This README documents what I built
 - **A GPO** linked to the Finance OU that maps the Finance share to `Z:` at logon.
 - **An Okta org** (Integrator Free Plan) with MFA via Okta Verify, three groups mirroring AD, six users, and two apps assigned to the Finance group only.
 - **A simulated access review dataset:** 40 accounts with job titles, managers, employment type, last login, systems, group memberships and business justifications, seeded with the kinds of problems a real review exists to catch.
+
+---
+
+## Architecture
+
+```
+                     Proxmox Host (HP EliteDesk 800 G2 Mini)
+  +--------------------------------------------------------------+
+  |  DC01                         Client                         |
+  |  Windows Server 2022 Core     Windows 11 Enterprise          |
+  |  Domain controller + DNS      Domain-joined                  |
+  |  lab.local                    RSAT (ADUC / GPMC) + OpenSSH   |
+  +--------------------------------------------------------------+
+                                |
+                                v
+                       Okta (Integrator Free)
+                       Groups mirrored by hand
+                       MFA with Okta Verify
+```
+
+**Why Server Core:** I ran the DC without a desktop GUI for a smaller footprint and a smaller attack surface. I administer it remotely from the Windows 11 client with RSAT, the way admins manage DCs from a workstation instead of signing in to the server.
 
 ---
 
